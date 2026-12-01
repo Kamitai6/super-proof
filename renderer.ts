@@ -7,37 +7,35 @@ interface LintMessage {
     matchedText?: string;
 }
 
-interface Window {
-    superChat: {
-        analyzeAnswer(text: string, words: DetectionWords): Promise<LintMessage[]>;
-        loadSettings(): Promise<string | null>;
-        saveSettings(json: string): Promise<void>;
-    };
-}
-
-interface DetectionWords {
-    evaluation: string[];
-    conditions: string[];
-    demonstratives: string[];
-}
-
+type RuleKind = "textlint" | "evaluation" | "condition" | "demonstrative" | "subject";
 interface RuleSetting {
     id: string;
+    kind: RuleKind;
     enabled: boolean;
     severity: number; // 0: 検査器の既定値、1: 警告、2: エラー
+    words: string[];
     message: string; // 空欄の場合は検査器の元のメッセージを使用する。
     request: string;
 }
-
 interface Settings {
-    rules: RuleSetting[];
-    words: DetectionWords;
+    rules: { "preset-ja-technical-writing": true };
+    registeredRules: RuleSetting[];
     prefix: string;
     suffix: string;
+    defaultRequest: string;
 }
-
-let settings = defaultSettings();
+interface CustomKind { kind: RuleKind; label: string; usesWords: boolean; }
+interface Window {
+    superChat: {
+        analyzeAnswer(text: string): Promise<LintMessage[]>;
+        loadSettings(): Promise<{ settings: Settings; textlintIds: string[]; customKinds: CustomKind[] }>;
+        saveSettings(json: string): Promise<void>;
+    };
+}
+let settings: Settings;
 let settingsReady = false;
+let textlintIds: string[] = [];
+let customKinds: CustomKind[] = [];
 
 const answer = document.getElementById("answer");
 const promptOutput = document.getElementById("prompt");
@@ -114,13 +112,7 @@ analyzeButton.addEventListener("click", async () => {
     statusMessage.textContent = "解析中です。";
 
     try {
-        const rawMessages = await window.superChat.analyzeAnswer(text, settings.words);
-        for (const item of rawMessages) {
-            if (!settings.rules.some(rule => rule.id === item.ruleId)) {
-                settings.rules.push(defaultRule(item.ruleId));
-            }
-        }
-        const messages = applyRuleSettings(rawMessages, settings);
+        const messages = await window.superChat.analyzeAnswer(text);
         if (answer.value !== text) {
             statusMessage.textContent = "回答文が変更されました。再度解析してください。";
             return;
@@ -170,8 +162,8 @@ function generateCorrectionPrompt(messages: readonly LintMessage[]): string {
     }
 
     const requests = messages.map((item, index) => {
-        const rule = settings.rules.find(rule => rule.id === item.ruleId);
-        const request = expandWord(rule?.request ?? defaultRequest(item.ruleId), item);
+        const rule = settings.registeredRules.find(rule => rule.id === item.ruleId);
+        const request = expandWord(rule?.request || settings.defaultRequest, item);
         return `${index + 1}. ${item.line}行 ${item.column}列 (${item.severity === 2 ? "エラー" : "警告"})\n` +
             `検査内容：${item.message}\n` +
             `修正要求：${request}`;
@@ -187,84 +179,22 @@ function generateCorrectionPrompt(messages: readonly LintMessage[]): string {
 }
 
 
-function defaultRequest(id: string): string {
-    switch (id) {
-        case "super-chat/ambiguous-evaluation":
-            return "評価対象・評価基準を具体的に明示してください。定量的な情報が確認できる場合は、その情報も示してください。";
-        case "super-chat/unspecified-condition":
-            return "どのような条件が成立した場合に、その動作を行うのか具体的に明示してください。";
-        case "super-chat/demonstrative-reference":
-            return "指示語が指す対象を確認し、対象が不明確な場合は具体的な名称で記述してください。";
-        case "super-chat/possible-missing-subject":
-            return "誰が、または何が動作・状態の主体なのかを明示してください。";
-        default:
-            return "検査内容を確認し、該当箇所の表現を修正してください。";
-    }
-}
-
-function defaultRule(id: string): RuleSetting {
-    return { id, enabled: true, severity: 0, message: "", request: defaultRequest(id) };
-}
-
-function defaultSettings(): Settings {
-    const custom = ["ambiguous-evaluation", "unspecified-condition", "demonstrative-reference", "possible-missing-subject"];
-    const technical = ["sentence-length", "max-comma", "max-ten", "max-kanji-continuous-len",
-        "arabic-kanji-numbers", "no-mix-dearu-desumasu", "ja-no-mixed-period", "no-double-negative-ja",
-        "no-dropping-the-ra", "no-doubled-conjunctive-particle-ga", "no-doubled-conjunction", "no-doubled-joshi",
-        "no-nfd", "no-invalid-control-character", "no-zero-width-spaces", "no-exclamation-question-mark",
-        "no-hankaku-kana", "ja-no-weak-phrase", "ja-no-successive-word", "ja-no-abusage",
-        "ja-no-redundant-expression", "ja-unnatural-alphabet", "no-unmatched-pair"];
-    return {
-        rules: [...custom.map(id => `super-chat/${id}`), ...technical.map(id => `ja-technical-writing/${id}`)].map(defaultRule),
-        words: {
-            evaluation: ["重い", "軽い", "粒度", "適切", "最適", "効率的", "十分"],
-            conditions: ["必要に応じて", "状況に応じて", "場合によって"],
-            demonstratives: ["これ", "それ", "あれ", "この", "その", "あの", "こう", "そう"],
-        },
-        prefix: ["直前の回答について、以下の検査結果を確認し、問題のある箇所を修正してください。",
-            "警告は問題箇所の候補です。問題がない表現は変更しないでください。",
-            "行・列は入力された回答文の位置を示します。"].join("\n"),
-        suffix: ["元の回答の意味・技術的な事実・コードを維持してください。確認できない情報を推測で補わないでください。",
-            "修正箇所だけではなく、修正後の回答全文を出力してください。"].join("\n"),
-    };
-}
-
 function expandWord(template: string, item: LintMessage): string {
     return template.replaceAll("{word}", () => item.matchedText ?? "{word}");
-}
-
-function applyRuleSettings(messages: readonly LintMessage[], config: Settings): LintMessage[] {
-    return messages.flatMap(item => {
-        const rule = config.rules.find(rule => rule.id === item.ruleId);
-        if (rule && !rule.enabled) return [];
-        return [{ ...item, severity: rule?.severity || item.severity,
-            message: rule?.message ? expandWord(rule.message, item) : item.message }];
-    });
-}
-
-function parseSettings(json: string): Settings {
-    const value: Settings = JSON.parse(json);
-    if (!value || !Array.isArray(value.rules) || !value.words ||
-        typeof value.prefix !== "string" || typeof value.suffix !== "string" ||
-        ![value.words.evaluation, value.words.conditions, value.words.demonstratives].every(list =>
-            Array.isArray(list) && list.every(word => typeof word === "string" && word.trim().length > 0)) ||
-        !value.rules.every(rule => rule && typeof rule.id === "string" && rule.id.length > 0 &&
-            typeof rule.enabled === "boolean" && [0, 1, 2].includes(rule.severity) &&
-            typeof rule.message === "string" && typeof rule.request === "string") ||
-        new Set(value.rules.map(rule => rule.id)).size !== value.rules.length) {
-        throw new Error("設定ファイルの形式が不正です。");
-    }
-    const defaults = defaultSettings();
-    for (const rule of defaults.rules) {
-        if (!value.rules.some(saved => saved.id === rule.id)) value.rules.push(rule);
-    }
-    return value;
 }
 
 function setupSettingsUI(): void {
     const open = document.getElementById("open-settings") as HTMLButtonElement;
     const dialog = document.getElementById("settings-dialog") as HTMLDialogElement;
-    const select = document.getElementById("rule-select") as HTMLSelectElement;
+    const textlintList = document.getElementById("textlint-rule-list")!;
+    const textlintFields = document.getElementById("textlint-edit-fields")!;
+    const textlintName = document.getElementById("textlint-rule-name")!;
+    const textlintSeverity = document.getElementById("textlint-rule-severity") as HTMLSelectElement;
+    const textlintMessage = document.getElementById("textlint-rule-message") as HTMLTextAreaElement;
+    const textlintRequest = document.getElementById("textlint-rule-request") as HTMLTextAreaElement;
+    const customList = document.getElementById("custom-rule-list")!;
+    const name = document.getElementById("rule-name") as HTMLInputElement;
+    const kindSelect = document.getElementById("rule-kind") as HTMLSelectElement;
     const enabled = document.getElementById("rule-enabled") as HTMLInputElement;
     const severity = document.getElementById("rule-severity") as HTMLSelectElement;
     const message = document.getElementById("rule-message") as HTMLTextAreaElement;
@@ -276,80 +206,247 @@ function setupSettingsUI(): void {
     const save = document.getElementById("save-settings") as HTMLButtonElement;
     const cancel = document.getElementById("cancel-settings") as HTMLButtonElement;
     const reset = document.getElementById("reset-settings") as HTMLButtonElement;
-    const notice = document.getElementById("settings-status") as HTMLElement;
-    let draft = defaultSettings();
+    const notice = document.getElementById("settings-status")!;
+    const add = document.getElementById("add-rule") as HTMLButtonElement;
+    const remove = document.getElementById("delete-rule") as HTMLButtonElement;
+    const editFields = document.getElementById("rule-edit-fields")!;
+    const tabs = ["textlint", "custom", "common"].map(id => document.getElementById(`settings-${id}-tab`) as HTMLButtonElement);
+    const panels = ["textlint", "custom", "common"].map(id => document.getElementById(`settings-${id}-panel`)!);
+    let draft: Settings;
     let current: RuleSetting | undefined;
+    let currentTextlint: string | undefined;
     let saving = false;
 
-    function wordKey(id: string): keyof DetectionWords | undefined {
-        switch (id) {
-            case "super-chat/ambiguous-evaluation": return "evaluation";
-            case "super-chat/unspecified-condition": return "conditions";
-            case "super-chat/demonstrative-reference": return "demonstratives";
-            default: return undefined;
-        }
+    function selectTab(index: number): void {
+        tabs.forEach((tab, i) => {
+            tab.setAttribute("aria-selected", String(i === index));
+            tab.tabIndex = i === index ? 0 : -1;
+            panels[i].hidden = i !== index;
+        });
     }
-    function storeCurrent(): void {
-        if (!current) return;
-        current.enabled = enabled.checked;
-        current.severity = Number(severity.value);
-        current.message = message.value;
-        current.request = request.value;
-        const key = wordKey(current.id);
-        if (key) draft.words[key] = [...new Set(words.value.split(/\r?\n/).map(word => word.trim()).filter(Boolean))];
+    tabs.forEach((tab, index) => {
+        tab.addEventListener("click", () => selectTab(index));
+        tab.addEventListener("keydown", event => {
+            let next: number;
+            switch (event.key) {
+                case "ArrowLeft": next = (index + tabs.length - 1) % tabs.length; break;
+                case "ArrowRight": next = (index + 1) % tabs.length; break;
+                case "Home": next = 0; break;
+                case "End": next = tabs.length - 1; break;
+                default: return;
+            }
+            event.preventDefault();
+            selectTab(next);
+            tabs[next].focus();
+        });
+    });
+
+    function findTextlint(id: string): RuleSetting | undefined {
+        return draft.registeredRules.find(rule => rule.kind === "textlint" && rule.id === id);
+    }
+    function ensureTextlint(id: string): RuleSetting {
+        const existing = findTextlint(id);
+        if (existing) return existing;
+        // 未登録のルールは、ユーザーがチェックまたは編集した場合にだけ登録する。
+        const rule: RuleSetting = { id, kind: "textlint", enabled: false, severity: 0, words: [], message: "", request: "" };
+        draft.registeredRules.push(rule);
+        return rule;
+    }
+    function showTextlint(): void {
+        textlintFields.hidden = currentTextlint === undefined;
+        if (currentTextlint === undefined) return;
+        const rule = findTextlint(currentTextlint);
+        textlintName.textContent = currentTextlint;
+        textlintSeverity.value = String(rule?.severity ?? 0);
+        textlintMessage.value = rule?.message ?? "";
+        textlintRequest.value = rule?.request ?? "";
+    }
+    function renderTextlintRules(): void {
+        const scroll = textlintList.scrollTop;
+        textlintList.replaceChildren();
+        for (const id of textlintIds) {
+            const row = document.createElement("div");
+            row.className = "rule-list-row";
+            row.classList.toggle("selected", id === currentTextlint);
+            const checkbox = document.createElement("input");
+            checkbox.type = "checkbox";
+            checkbox.checked = findTextlint(id)?.enabled ?? false;
+            checkbox.setAttribute("aria-label", `${id} を有効にする`);
+            checkbox.addEventListener("change", () => {
+                ensureTextlint(id).enabled = checkbox.checked;
+            });
+            const button = document.createElement("button");
+            button.type = "button";
+            button.textContent = id;
+            button.setAttribute("aria-pressed", String(id === currentTextlint));
+            button.addEventListener("click", () => {
+                currentTextlint = id;
+                renderTextlintRules();
+                showTextlint();
+                // 一覧の再描画後もキーボード操作の位置を維持する。
+                (textlintList.querySelector('button[aria-pressed="true"]') as HTMLButtonElement | null)?.focus();
+            });
+            row.append(checkbox, button);
+            textlintList.append(row);
+        }
+        textlintList.scrollTop = scroll;
+    }
+    textlintSeverity.addEventListener("change", () => {
+        if (currentTextlint !== undefined) ensureTextlint(currentTextlint).severity = Number(textlintSeverity.value);
+    });
+    textlintMessage.addEventListener("input", () => {
+        if (currentTextlint !== undefined) ensureTextlint(currentTextlint).message = textlintMessage.value;
+    });
+    textlintRequest.addEventListener("input", () => {
+        if (currentTextlint !== undefined) ensureTextlint(currentTextlint).request = textlintRequest.value;
+    });
+
+    function updateWordsVisibility(): void {
+        const usesWords = customKinds.find(kind => kind.kind === current?.kind)?.usesWords ?? false;
+        words.hidden = wordsLabel.hidden = !usesWords;
     }
     function showRule(): void {
-        current = draft.rules.find(rule => rule.id === select.value);
+        editFields.hidden = !current;
+        remove.disabled = !current;
         if (!current) return;
+        name.value = current.id;
+        kindSelect.value = current.kind;
         enabled.checked = current.enabled;
         severity.value = String(current.severity);
         message.value = current.message;
         request.value = current.request;
-        const key = wordKey(current.id);
-        words.hidden = wordsLabel.hidden = !key;
-        words.value = key ? draft.words[key].join("\n") : "";
+        words.value = current.words.join("\n");
+        updateWordsVisibility();
     }
-    function renderDraft(): void {
-        select.replaceChildren();
-        for (const rule of draft.rules) {
-            const option = document.createElement("option");
-            option.value = option.textContent = rule.id;
-            select.append(option);
+    function renderCustomRules(): void {
+        const scroll = customList.scrollTop;
+        customList.replaceChildren();
+        for (const rule of draft.registeredRules.filter(rule => rule.kind !== "textlint")) {
+            const row = document.createElement("div");
+            row.className = "rule-list-row";
+            row.classList.toggle("selected", rule === current);
+            const button = document.createElement("button");
+            button.type = "button";
+            button.textContent = rule.id || "（名前未入力）";
+            button.setAttribute("aria-pressed", String(rule === current));
+            button.addEventListener("click", () => {
+                current = rule;
+                renderCustomRules();
+                showRule();
+                (customList.querySelector('button[aria-pressed="true"]') as HTMLButtonElement | null)?.focus();
+            });
+            row.append(button);
+            customList.append(row);
         }
+        if (customList.childElementCount === 0) {
+            const empty = document.createElement("p");
+            empty.className = "empty-rule-list";
+            empty.textContent = "独自ルールはありません。";
+            customList.append(empty);
+        }
+        customList.scrollTop = scroll;
+    }
+    name.addEventListener("input", () => {
+        if (!current) return;
+        current.id = name.value;
+        const button = customList.querySelector('button[aria-pressed="true"]');
+        if (button) button.textContent = current.id || "（名前未入力）";
+    });
+    kindSelect.addEventListener("change", () => {
+        if (!current) return;
+        const kind = customKinds.find(item => item.kind === kindSelect.value);
+        if (kind) current.kind = kind.kind;
+        updateWordsVisibility();
+    });
+    enabled.addEventListener("change", () => { if (current) current.enabled = enabled.checked; });
+    severity.addEventListener("change", () => { if (current) current.severity = Number(severity.value); });
+    message.addEventListener("input", () => { if (current) current.message = message.value; });
+    request.addEventListener("input", () => { if (current) current.request = request.value; });
+    words.addEventListener("input", () => {
+        if (current) current.words = [...new Set(words.value.split(/\r?\n/).map(word => word.trim()).filter(Boolean))];
+    });
+    prefix.addEventListener("input", () => { draft.prefix = prefix.value; });
+    suffix.addEventListener("input", () => { draft.suffix = suffix.value; });
+
+    function renderDraft(): void {
+        current = draft.registeredRules.find(rule => rule.kind !== "textlint");
+        currentTextlint = textlintIds[0];
         prefix.value = draft.prefix;
         suffix.value = draft.suffix;
+        kindSelect.replaceChildren();
+        for (const kind of customKinds) {
+            const option = document.createElement("option");
+            option.value = kind.kind;
+            option.textContent = kind.label;
+            kindSelect.append(option);
+        }
+        add.disabled = customKinds.length === 0;
+        renderTextlintRules();
+        showTextlint();
+        renderCustomRules();
         showRule();
     }
     open.addEventListener("click", () => {
         draft = structuredClone(settings);
         renderDraft();
+        selectTab(0);
         notice.textContent = "";
         dialog.showModal();
     });
-    select.addEventListener("change", () => { storeCurrent(); showRule(); });
+    add.addEventListener("click", () => {
+        if (!customKinds.length) return;
+        let id = "新しいルール";
+        let number = 2;
+        while (draft.registeredRules.some(rule => rule.id === id) || textlintIds.includes(id)) id = `新しいルール ${number++}`;
+        current = { id, kind: customKinds[0].kind, enabled: true, severity: 0, words: [], message: "", request: "" };
+        draft.registeredRules.push(current);
+        renderCustomRules();
+        showRule();
+        name.focus();
+        name.select();
+        notice.textContent = "ルールを追加しました。保存すると反映されます。";
+    });
+    remove.addEventListener("click", () => {
+        if (!current) return;
+        const customRules = draft.registeredRules.filter(rule => rule.kind !== "textlint");
+        const index = customRules.indexOf(current);
+        draft.registeredRules.splice(draft.registeredRules.indexOf(current), 1);
+        customRules.splice(index, 1);
+        current = customRules[Math.min(index, customRules.length - 1)];
+        renderCustomRules();
+        showRule();
+        notice.textContent = "ルールを削除しました。保存すると反映されます。";
+    });
     reset.addEventListener("click", () => {
-        draft = defaultSettings();
-        for (const rule of settings.rules) {
-            if (!draft.rules.some(item => item.id === rule.id)) draft.rules.push(defaultRule(rule.id));
-        }
+        draft = structuredClone(settings);
         renderDraft();
-        notice.textContent = "初期値に戻しました。保存すると反映されます。";
+        notice.textContent = "保存済みの設定に戻しました。";
     });
     cancel.addEventListener("click", () => dialog.close());
     dialog.addEventListener("cancel", event => { if (saving) event.preventDefault(); });
     save.addEventListener("click", async () => {
         if (saving) return;
-        storeCurrent();
-        draft.prefix = prefix.value;
-        draft.suffix = suffix.value;
+        // 名前は表示と識別に共用するため、空欄・重複・textlint の既存名との衝突を禁止する。
+        const usedIds = new Set<string>(textlintIds);
+        for (const rule of draft.registeredRules.filter(rule => rule.kind !== "textlint")) {
+            if (!rule.id.trim() || rule.id !== rule.id.trim() || /[\u0000-\u001f\u007f]/.test(rule.id) || usedIds.has(rule.id)) {
+                current = rule;
+                selectTab(1);
+                renderCustomRules();
+                showRule();
+                name.focus();
+                notice.textContent = "空欄・前後の空白・制御文字・重複のないルール名を指定してください。";
+                return;
+            }
+            usedIds.add(rule.id);
+        }
         saving = true;
-        const controls = [select, enabled, severity, message, request, words, prefix, suffix, save, cancel, reset];
+        const controls = Array.from(dialog.querySelectorAll<HTMLInputElement | HTMLButtonElement | HTMLTextAreaElement | HTMLSelectElement>("input, button, textarea, select"));
+        const disabledBefore = controls.map(control => control.disabled);
         controls.forEach(control => control.disabled = true);
         try {
-            const json = JSON.stringify(draft, null, 2);
-            const validated = parseSettings(json);
-            await window.superChat.saveSettings(json);
-            settings = validated;
+            await window.superChat.saveSettings(JSON.stringify(draft, null, 4));
+            settings = structuredClone(draft);
             clearAnalysis();
             document.getElementById("status")!.textContent = "設定を保存しました。再度解析してください。";
             dialog.close();
@@ -357,19 +454,20 @@ function setupSettingsUI(): void {
             notice.textContent = `設定を保存できませんでした：${error instanceof Error ? error.message : String(error)}`;
         } finally {
             saving = false;
-            controls.forEach(control => control.disabled = false);
+            controls.forEach((control, index) => control.disabled = disabledBefore[index]);
         }
     });
     // 読み込みが完了するまでは、初期値で誤って検査を開始しない。
     const analyze = document.getElementById("analyze") as HTMLButtonElement;
     analyze.disabled = open.disabled = true;
-    void window.superChat.loadSettings().then(json => {
-        if (json !== null) settings = parseSettings(json);
-    }).catch(error => {
-        document.getElementById("status")!.textContent = `設定を読み込めませんでした。初期値を使用します：${error instanceof Error ? error.message : String(error)}`;
-    }).finally(() => {
+    void window.superChat.loadSettings().then(result => {
+        settings = result.settings;
+        textlintIds = result.textlintIds;
+        customKinds = result.customKinds;
         settingsReady = true;
         analyze.disabled = open.disabled = false;
+    }).catch(error => {
+        document.getElementById("status")!.textContent = `rules.json を読み込めませんでした：${error instanceof Error ? error.message : String(error)}`;
     });
 }
 

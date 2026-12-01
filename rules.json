@@ -1,0 +1,274 @@
+{
+    "rules": {
+        "preset-ja-technical-writing": true
+    },
+    "registeredRules": [
+        {
+            "id": "曖昧な評価表現",
+            "kind": "evaluation",
+            "enabled": true,
+            "severity": 0,
+            "words": [
+                "重い",
+                "軽い",
+                "粒度",
+                "適切",
+                "最適",
+                "効率的",
+                "十分"
+            ],
+            "message": "「{word}」の評価対象・評価基準が具体的に示されているか確認してください。",
+            "request": "評価対象・評価基準を具体的に明示してください。定量的な情報が確認できる場合は、その情報も示してください。"
+        },
+        {
+            "id": "不明確な条件",
+            "kind": "condition",
+            "enabled": true,
+            "severity": 0,
+            "words": [
+                "必要に応じて",
+                "状況に応じて",
+                "場合によって"
+            ],
+            "message": "「{word}」が示す具体的な条件が説明されているか確認してください。",
+            "request": "どのような条件が成立した場合に、その動作を行うのか具体的に明示してください。"
+        },
+        {
+            "id": "指示対象",
+            "kind": "demonstrative",
+            "enabled": true,
+            "severity": 0,
+            "words": [
+                "これ",
+                "それ",
+                "あれ",
+                "この",
+                "その",
+                "あの",
+                "こう",
+                "そう"
+            ],
+            "message": "「{word}」が指す対象を読者が一意に特定できるか確認してください。",
+            "request": "指示語が指す対象を確認し、対象が不明確な場合は具体的な名称で記述してください。"
+        },
+        {
+            "id": "主語の欠落候補",
+            "kind": "subject",
+            "enabled": true,
+            "severity": 0,
+            "words": [],
+            "message": "主語・主題を示す助詞「は」「が」を確認できません。誰が、または何が動作・状態の主体なのか明示されているか確認してください。",
+            "request": "誰が、または何が動作・状態の主体なのかを明示してください。"
+        },
+        {
+            "id": "ja-technical-writing/sentence-length",
+            "kind": "textlint",
+            "enabled": true,
+            "severity": 0,
+            "words": [],
+            "message": "",
+            "request": "検査内容を確認し、該当箇所の表現を修正してください。"
+        },
+        {
+            "id": "ja-technical-writing/max-comma",
+            "kind": "textlint",
+            "enabled": true,
+            "severity": 0,
+            "words": [],
+            "message": "",
+            "request": "検査内容を確認し、該当箇所の表現を修正してください。"
+        },
+        {
+            "id": "ja-technical-writing/max-ten",
+            "kind": "textlint",
+            "enabled": true,
+            "severity": 0,
+            "words": [],
+            "message": "",
+            "request": "検査内容を確認し、該当箇所の表現を修正してください。"
+        },
+        {
+            "id": "ja-technical-writing/max-kanji-continuous-len",
+            "kind": "textlint",
+            "enabled": true,
+            "severity": 0,
+            "words": [],
+            "message": "",
+            "request": "検査内容を確認し、該当箇所の表現を修正してください。"
+        },
+        {
+            "id": "ja-technical-writing/arabic-kanji-numbers",
+            "kind": "textlint",
+            "enabled": true,
+            "severity": 0,
+            "words": [],
+            "message": "",
+            "request": "検査内容を確認し、該当箇所の表現を修正してください。"
+        },
+        {
+            "id": "ja-technical-writing/no-mix-dearu-desumasu",
+            "kind": "textlint",
+            "enabled": true,
+            "severity": 0,
+            "words": [],
+            "message": "",
+            "request": "検査内容を確認し、該当箇所の表現を修正してください。"
+        },
+        {
+            "id": "ja-technical-writing/ja-no-mixed-period",
+            "kind": "textlint",
+            "enabled": true,
+            "severity": 0,
+            "words": [],
+            "message": "",
+            "request": "検査内容を確認し、該当箇所の表現を修正してください。"
+        },
+        {
+            "id": "ja-technical-writing/no-double-negative-ja",
+            "kind": "textlint",
+            "enabled": true,
+            "severity": 0,
+            "words": [],
+            "message": "",
+            "request": "検査内容を確認し、該当箇所の表現を修正してください。"
+        },
+        {
+            "id": "ja-technical-writing/no-dropping-the-ra",
+            "kind": "textlint",
+            "enabled": true,
+            "severity": 0,
+            "words": [],
+            "message": "",
+            "request": "検査内容を確認し、該当箇所の表現を修正してください。"
+        },
+        {
+            "id": "ja-technical-writing/no-doubled-conjunctive-particle-ga",
+            "kind": "textlint",
+            "enabled": true,
+            "severity": 0,
+            "words": [],
+            "message": "",
+            "request": "検査内容を確認し、該当箇所の表現を修正してください。"
+        },
+        {
+            "id": "ja-technical-writing/no-doubled-conjunction",
+            "kind": "textlint",
+            "enabled": true,
+            "severity": 0,
+            "words": [],
+            "message": "",
+            "request": "検査内容を確認し、該当箇所の表現を修正してください。"
+        },
+        {
+            "id": "ja-technical-writing/no-doubled-joshi",
+            "kind": "textlint",
+            "enabled": true,
+            "severity": 0,
+            "words": [],
+            "message": "",
+            "request": "検査内容を確認し、該当箇所の表現を修正してください。"
+        },
+        {
+            "id": "ja-technical-writing/no-nfd",
+            "kind": "textlint",
+            "enabled": true,
+            "severity": 0,
+            "words": [],
+            "message": "",
+            "request": "検査内容を確認し、該当箇所の表現を修正してください。"
+        },
+        {
+            "id": "ja-technical-writing/no-invalid-control-character",
+            "kind": "textlint",
+            "enabled": true,
+            "severity": 0,
+            "words": [],
+            "message": "",
+            "request": "検査内容を確認し、該当箇所の表現を修正してください。"
+        },
+        {
+            "id": "ja-technical-writing/no-zero-width-spaces",
+            "kind": "textlint",
+            "enabled": true,
+            "severity": 0,
+            "words": [],
+            "message": "",
+            "request": "検査内容を確認し、該当箇所の表現を修正してください。"
+        },
+        {
+            "id": "ja-technical-writing/no-exclamation-question-mark",
+            "kind": "textlint",
+            "enabled": true,
+            "severity": 0,
+            "words": [],
+            "message": "",
+            "request": "検査内容を確認し、該当箇所の表現を修正してください。"
+        },
+        {
+            "id": "ja-technical-writing/no-hankaku-kana",
+            "kind": "textlint",
+            "enabled": true,
+            "severity": 0,
+            "words": [],
+            "message": "",
+            "request": "検査内容を確認し、該当箇所の表現を修正してください。"
+        },
+        {
+            "id": "ja-technical-writing/ja-no-weak-phrase",
+            "kind": "textlint",
+            "enabled": true,
+            "severity": 0,
+            "words": [],
+            "message": "",
+            "request": "検査内容を確認し、該当箇所の表現を修正してください。"
+        },
+        {
+            "id": "ja-technical-writing/ja-no-successive-word",
+            "kind": "textlint",
+            "enabled": true,
+            "severity": 0,
+            "words": [],
+            "message": "",
+            "request": "検査内容を確認し、該当箇所の表現を修正してください。"
+        },
+        {
+            "id": "ja-technical-writing/ja-no-abusage",
+            "kind": "textlint",
+            "enabled": true,
+            "severity": 0,
+            "words": [],
+            "message": "",
+            "request": "検査内容を確認し、該当箇所の表現を修正してください。"
+        },
+        {
+            "id": "ja-technical-writing/ja-no-redundant-expression",
+            "kind": "textlint",
+            "enabled": true,
+            "severity": 0,
+            "words": [],
+            "message": "",
+            "request": "検査内容を確認し、該当箇所の表現を修正してください。"
+        },
+        {
+            "id": "ja-technical-writing/ja-unnatural-alphabet",
+            "kind": "textlint",
+            "enabled": true,
+            "severity": 0,
+            "words": [],
+            "message": "",
+            "request": "検査内容を確認し、該当箇所の表現を修正してください。"
+        },
+        {
+            "id": "ja-technical-writing/no-unmatched-pair",
+            "kind": "textlint",
+            "enabled": true,
+            "severity": 0,
+            "words": [],
+            "message": "",
+            "request": "検査内容を確認し、該当箇所の表現を修正してください。"
+        }
+    ],
+    "prefix": "直前の回答について、以下の検査結果を確認し、問題のある箇所を修正してください。\n警告は問題箇所の候補です。問題がない表現は変更しないでください。\n行・列は入力された回答文の位置を示します。",
+    "suffix": "元の回答の意味・技術的な事実・コードを維持してください。確認できない情報を推測で補わないでください。\n修正箇所だけではなく、修正後の回答全文を出力してください。",
+    "defaultRequest": "検査内容を確認し、該当箇所の表現を修正してください。"
+}

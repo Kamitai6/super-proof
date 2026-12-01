@@ -7,9 +7,17 @@
     "outDir": "dist-electron",
     "strict": true,
     "noEmitOnError": true,
-    "types": ["node"],
-    "lib": ["ES2022"],
+    "types": [
+      "node"
+    ],
+    "lib": [
+      "ES2022"
+    ],
     "skipLibCheck": true
   },
-  "include": ["main.ts", "preload.ts"]
+  "include": [
+    "main.ts",
+    "preload.ts",
+    "rules.ts"
+  ]
 }

@@ -129,7 +129,7 @@ button:disabled {
 }
 
 #settings-dialog {
-    width: min(760px, calc(100vw - 48px));
+    width: min(920px, calc(100vw - 48px));
     max-height: calc(100vh - 48px);
     padding: 20px;
     border: 1px solid #b0b0b0;
@@ -146,3 +146,25 @@ button:disabled {
 .checkbox-label { font-weight: normal; }
 .settings-note, #settings-status { font-size: 13px; color: #555; margin: 4px 0; }
 .settings-actions { justify-content: flex-end; margin-top: 12px; }
+
+.rule-actions { display: flex; gap: 8px; }
+#settings-dialog [hidden] { display: none; }
+.settings-tabs { display: flex; margin-bottom: 16px; }
+.rule-layout { display: grid; grid-template-columns: minmax(0, 42%) minmax(0, 1fr); gap: 16px; align-items: start; }
+.rule-layout > section { min-width: 0; }
+.rule-list { border: 1px solid #b0b0b0; border-radius: 4px; min-height: 100px; max-height: 380px; overflow: auto; }
+.rule-list-row { display: flex; align-items: center; gap: 6px; padding: 2px 8px; }
+.rule-list-row + .rule-list-row { border-top: 1px solid #e4e4e4; }
+.rule-list-row.selected { background: #e5edf8; }
+.rule-list-row button { flex: 1; min-width: 0; text-align: left; overflow-wrap: anywhere; padding: 6px; background: transparent; border: 0; }
+.rule-list-row button[aria-pressed="true"] { font-weight: 600; }
+.rule-list-row input { flex: none; }
+.rule-actions button { flex: 1; }
+#rule-name { min-width: 0; padding: 8px; font: inherit; }
+.selected-rule-name { overflow-wrap: anywhere; font-weight: 600; }
+#settings-common-panel textarea { min-height: 130px; }
+@media (max-width: 620px) {
+    .rule-layout { grid-template-columns: minmax(0, 1fr); }
+    .rule-list { max-height: 180px; }
+}
+.empty-rule-list { padding: 8px; color: #555; font-size: 14px; }

@@ -48,23 +48,67 @@
     </main>
     <dialog id="settings-dialog" aria-labelledby="settings-title">
         <h2 id="settings-title">検査ルール・プロンプト設定</h2>
-        <div class="settings-fields">
-            <label for="rule-select">検査ルール</label>
-            <select id="rule-select"></select>
-            <label class="checkbox-label"><input id="rule-enabled" type="checkbox"> 検出結果を有効にする</label>
-            <label for="rule-severity">検査レベル</label>
-            <select id="rule-severity">
-                <option value="0">検査器の既定値</option>
-                <option value="1">警告</option>
-                <option value="2">エラー</option>
-            </select>
-            <label id="rule-words-label" for="rule-words">検査対象語（1行1語）</label>
-            <textarea id="rule-words" spellcheck="false"></textarea>
-            <label for="rule-message">検査内容（空欄：元の検査メッセージ）</label>
-            <textarea id="rule-message" spellcheck="false"></textarea>
-            <label for="rule-request">修正要求</label>
-            <textarea id="rule-request" spellcheck="false"></textarea>
-            <p class="settings-note">独自の語句検査では {word} が検出語に置換されます。textlintの検出結果の無効化は出力の除外であり、ルール内部の検査処理は維持されます。</p>
+        <div class="output-tabs settings-tabs" role="tablist" aria-label="設定の切り替え">
+            <button id="settings-textlint-tab" type="button" role="tab" aria-selected="true" aria-controls="settings-textlint-panel">textlint</button>
+            <button id="settings-custom-tab" type="button" role="tab" aria-selected="false" aria-controls="settings-custom-panel" tabindex="-1">独自ルール</button>
+            <button id="settings-common-tab" type="button" role="tab" aria-selected="false" aria-controls="settings-common-panel" tabindex="-1">共通修正指示</button>
+        </div>
+        <div id="settings-textlint-panel" class="settings-panel" role="tabpanel" aria-labelledby="settings-textlint-tab">
+            <div class="rule-layout">
+                <section class="settings-fields">
+                    <label>textlintのルール一覧</label>
+                    <p class="settings-note">チェックしたルールを実行します。名前を押すと設定を編集できます。</p>
+                    <div id="textlint-rule-list" class="rule-list" aria-label="textlintのルール一覧"></div>
+                </section>
+                <section id="textlint-edit-fields" class="settings-fields" hidden>
+                    <label>選択中のルール</label>
+                    <div id="textlint-rule-name" class="selected-rule-name"></div>
+                    <label for="textlint-rule-severity">検査レベル</label>
+                    <select id="textlint-rule-severity">
+                        <option value="0">検査器の既定値</option>
+                        <option value="1">警告</option>
+                        <option value="2">エラー</option>
+                    </select>
+                    <label for="textlint-rule-message">検査内容（空欄：元の検査メッセージ）</label>
+                    <textarea id="textlint-rule-message" spellcheck="false"></textarea>
+                    <label for="textlint-rule-request">修正要求</label>
+                    <textarea id="textlint-rule-request" spellcheck="false"></textarea>
+                </section>
+            </div>
+        </div>
+        <div id="settings-custom-panel" class="settings-panel" role="tabpanel" aria-labelledby="settings-custom-tab" hidden>
+            <div class="rule-layout">
+                <section class="settings-fields">
+                    <label>独自ルール一覧</label>
+                    <div id="custom-rule-list" class="rule-list" aria-label="独自ルール一覧"></div>
+                    <div class="rule-actions">
+                        <button id="add-rule" type="button">追加</button>
+                        <button id="delete-rule" type="button">削除</button>
+                    </div>
+                </section>
+                <section id="rule-edit-fields" class="settings-fields" hidden>
+                    <label for="rule-name">ルール名</label>
+                    <input id="rule-name" type="text" spellcheck="false">
+                    <label for="rule-kind">検査方式</label>
+                    <select id="rule-kind"></select>
+                    <label class="checkbox-label"><input id="rule-enabled" type="checkbox"> 検査ルールを有効にする</label>
+                    <label for="rule-severity">検査レベル</label>
+                    <select id="rule-severity">
+                        <option value="0">検査器の既定値</option>
+                        <option value="1">警告</option>
+                        <option value="2">エラー</option>
+                    </select>
+                    <label id="rule-words-label" for="rule-words">検査対象語（1行1語）</label>
+                    <textarea id="rule-words" spellcheck="false"></textarea>
+                    <label for="rule-message">検査内容（空欄：元の検査メッセージ）</label>
+                    <textarea id="rule-message" spellcheck="false"></textarea>
+                    <label for="rule-request">修正要求</label>
+                    <textarea id="rule-request" spellcheck="false"></textarea>
+                    <p class="settings-note">独自の語句検査では {word} が検出語に置換されます。</p>
+                </section>
+            </div>
+        </div>
+        <div id="settings-common-panel" class="settings-panel settings-fields" role="tabpanel" aria-labelledby="settings-common-tab" hidden>
             <label for="prompt-prefix">共通修正指示（冒頭）</label>
             <textarea id="prompt-prefix" spellcheck="false"></textarea>
             <label for="prompt-suffix">共通修正指示（末尾）</label>
@@ -72,7 +116,7 @@
         </div>
         <p id="settings-status" role="status"></p>
         <div class="settings-actions">
-            <button id="reset-settings" type="button">初期値に戻す</button>
+            <button id="reset-settings" type="button">保存済みに戻す</button>
             <button id="cancel-settings" type="button">キャンセル</button>
             <button id="save-settings" type="button">保存</button>
         </div>
