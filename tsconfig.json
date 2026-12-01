@@ -1,0 +1,20 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": [
+      "ES2022",
+      "DOM",
+      "DOM.Iterable"
+    ],
+    "module": "None",
+    "rootDir": ".",
+    "outDir": "dist-electron",
+    "strict": true,
+    "noEmitOnError": true,
+    "types": [],
+    "skipLibCheck": true
+  },
+  "include": [
+    "renderer.ts"
+  ]
+}

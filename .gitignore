@@ -1,0 +1,14 @@
+# npm dependencies
+/node_modules/
+
+# TypeScript build output
+/dist-electron/
+*.tsbuildinfo
+
+# npm debug logs
+npm-debug.log*
+
+# OS-generated files
+.DS_Store
+Thumbs.db
+Desktop.ini

@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; object-src 'none'; base-uri 'none'">
+    <title>Super Chat</title>
+    <link rel="stylesheet" href="style.css">
+    <script defer src="dist-electron/renderer.js"></script>
+</head>
+<body>
+    <main>
+        <div class="heading">
+            <h1>Super Chat</h1>
+            <button id="open-settings" type="button" disabled>設定</button>
+        </div>
+        <div class="editors">
+            <section class="editor">
+                <label class="editor-heading" for="answer">ChatGPTの回答文</label>
+                <textarea id="answer" placeholder="ChatGPTの回答文を貼り付けてください。" spellcheck="false"></textarea>
+                <div class="editor-actions">
+                    <button id="paste" type="button">貼り付け</button>
+                </div>
+            </section>
+            <section class="editor">
+                <div class="editor-heading output-tabs" role="tablist" aria-label="出力の切り替え">
+                    <button id="prompt-tab" type="button" role="tab" aria-selected="true" aria-controls="prompt-panel">修正要求プロンプト</button>
+                    <button id="results-tab" type="button" role="tab" aria-selected="false" aria-controls="results-panel" tabindex="-1">文章検査結果</button>
+                </div>
+                <div id="prompt-panel" class="output-panel" role="tabpanel" aria-labelledby="prompt-tab">
+                    <textarea id="prompt" aria-label="修正要求プロンプト" placeholder="生成されたプロンプトをここに表示します。" readonly spellcheck="false"></textarea>
+                    <div class="editor-actions">
+                        <button id="copy" type="button" disabled>コピー</button>
+                    </div>
+                </div>
+                <div id="results-panel" class="output-panel" role="tabpanel" aria-labelledby="results-tab" hidden>
+                    <textarea id="results" aria-label="文章検査結果" placeholder="検査結果をここに表示します。" readonly spellcheck="false"></textarea>
+                    <div class="editor-actions">
+                        <button id="copy-results" type="button" disabled>検査結果をコピー</button>
+                    </div>
+                </div>
+            </section>
+        </div>
+        <div class="actions">
+            <button id="analyze" type="button">解析・生成</button>
+            <p id="status" role="status">回答文を入力して解析してください。</p>
+        </div>
+    </main>
+    <dialog id="settings-dialog" aria-labelledby="settings-title">
+        <h2 id="settings-title">検査ルール・プロンプト設定</h2>
+        <div class="settings-fields">
+            <label for="rule-select">検査ルール</label>
+            <select id="rule-select"></select>
+            <label class="checkbox-label"><input id="rule-enabled" type="checkbox"> 検出結果を有効にする</label>
+            <label for="rule-severity">検査レベル</label>
+            <select id="rule-severity">
+                <option value="0">検査器の既定値</option>
+                <option value="1">警告</option>
+                <option value="2">エラー</option>
+            </select>
+            <label id="rule-words-label" for="rule-words">検査対象語（1行1語）</label>
+            <textarea id="rule-words" spellcheck="false"></textarea>
+            <label for="rule-message">検査内容（空欄：元の検査メッセージ）</label>
+            <textarea id="rule-message" spellcheck="false"></textarea>
+            <label for="rule-request">修正要求</label>
+            <textarea id="rule-request" spellcheck="false"></textarea>
+            <p class="settings-note">独自の語句検査では {word} が検出語に置換されます。textlintの検出結果の無効化は出力の除外であり、ルール内部の検査処理は維持されます。</p>
+            <label for="prompt-prefix">共通修正指示（冒頭）</label>
+            <textarea id="prompt-prefix" spellcheck="false"></textarea>
+            <label for="prompt-suffix">共通修正指示（末尾）</label>
+            <textarea id="prompt-suffix" spellcheck="false"></textarea>
+        </div>
+        <p id="settings-status" role="status"></p>
+        <div class="settings-actions">
+            <button id="reset-settings" type="button">初期値に戻す</button>
+            <button id="cancel-settings" type="button">キャンセル</button>
+            <button id="save-settings" type="button">保存</button>
+        </div>
+    </dialog>
+</body>
+</html>
