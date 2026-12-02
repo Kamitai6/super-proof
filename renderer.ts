@@ -7,7 +7,7 @@ interface LintMessage {
     matchedText?: string;
 }
 
-type RuleKind = "textlint" | "evaluation" | "condition" | "demonstrative" | "subject";
+type RuleKind = "textlint" | "evaluation" | "condition" | "demonstrative" | "subject" | "subject-plain" | "required-opening" | "opening-order" | "answer-length" | "prose-phrase" | "affirmative-phrase" | "intent-phrase" | "numeric-basis" | "verification-sections" | "pseudo-code-label";
 interface RuleSetting {
     id: string;
     kind: RuleKind;
