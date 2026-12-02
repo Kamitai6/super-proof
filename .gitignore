@@ -5,6 +5,10 @@
 /dist-electron/
 *.tsbuildinfo
 
+# Distribution build output
+/dist/
+/rules.json.tmp
+
 # npm debug logs
 npm-debug.log*
 

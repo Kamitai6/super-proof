@@ -1,12 +1,17 @@
 {
   "name": "super-proof",
+  "productName": "Super Proof",
   "version": "1.0.0",
-  "description": "",
+  "description": "Deterministic Japanese answer proofreading and prompt generation",
   "main": "dist-electron/main.js",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
     "build": "tsc -p tsconfig.main.json && tsc -p tsconfig.json",
-    "start": "npm run build && electron ."
+    "start": "npm run build && electron .",
+    "dist": "npm run build && electron-builder --publish never",
+    "dist:win": "npm run build && electron-builder --win --x64 --publish never",
+    "dist:mac": "npm run build && electron-builder --mac --publish never",
+    "dist:linux": "npm run build && electron-builder --linux --publish never"
   },
   "keywords": [],
   "author": "",
@@ -16,12 +21,44 @@
     "electron": "^45.5.0",
     "@types/node": "^24.9.0",
     "typescript": "^5.9.3",
-    "@types/kuromoji": "0.1.1"
+    "@types/kuromoji": "0.1.1",
+    "electron-builder": "26.18.0"
   },
   "dependencies": {
     "textlint": "15.8.0",
     "textlint-rule-preset-ja-technical-writing": "12.0.2",
     "kuromoji": "0.1.2",
     "@textlint/markdown-to-ast": "15.8.0"
+  },
+  "build": {
+    "appId": "com.superproof.desktop",
+    "productName": "Super Proof",
+    "artifactName": "SuperProof-${version}-${arch}.${ext}",
+    "directories": {
+      "output": "dist"
+    },
+    "asar": false,
+    "files": [
+      "dist-electron/**/*.js",
+      "index.html",
+      "style.css",
+      "rules.json",
+      "package.json"
+    ],
+    "win": {
+      "target": "portable",
+      "signExecutable": false
+    },
+    "mac": {
+      "target": "dmg",
+      "category": "public.app-category.productivity",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "notarize": false
+    },
+    "linux": {
+      "target": "AppImage",
+      "category": "Utility"
+    }
   }
 }

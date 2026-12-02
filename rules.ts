@@ -159,7 +159,10 @@ function parameter<T extends string[] | string | number>(rule: RuleSetting, key:
 }
 
 export async function loadRuleCatalog(configPath: string) {
-    const descriptor = await loadTextlintrc({ configFilePath: configPath });
+    const descriptor = await loadTextlintrc({
+        configFilePath: configPath,
+        node_modulesDir: join(__dirname, "..", "node_modules"),
+    });
     if (descriptor.rule.allDescriptors.length === 0) throw new Error("textlint のルールを読み込めませんでした。");
     return descriptor;
 }
