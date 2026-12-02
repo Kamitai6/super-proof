@@ -37,7 +37,7 @@
     "directories": {
       "output": "dist"
     },
-    "asar": false,
+    "asar": true,
     "files": [
       "dist-electron/**/*.js",
       "index.html",

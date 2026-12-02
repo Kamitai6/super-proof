@@ -60,7 +60,7 @@ npm run dist:win
 
 macOSとLinuxでは原則として各OS上で `npm install` を実行してからビルドしてください。各OS用コマンドは実行環境のCPUアーキテクチャを対象とします。`npm run dist` は実行環境のOS・CPUアーキテクチャに対応する配布物を生成します。macOS版はローカル利用向けのad-hoc署名を使用し、Hardened Runtimeと公証は無効にしています。一般配布には適切なDeveloper ID署名・公証を検討してください。Linux版は環境によってFUSE等が必要です。macOS・Linux版のビルド・動作は未検証です。
 
-配布ビルドは `dist/` に出力します。配布版にはElectron、コンパイル済みJavaScript、HTML・CSS、実行時依存ライブラリ、kuromojiの辞書、初期 `rules.json` を同梱します。ASARを無効化して依存ライブラリと辞書を通常のファイルとして配置します。Windowsのportable形式とLinuxのAppImageは外側の配布ファイルとして単一ファイルを生成します。
+配布ビルドは `dist/` に出力します。配布版にはElectron、コンパイル済みJavaScript、HTML・CSS、実行時依存ライブラリ、kuromojiの辞書、初期 `rules.json` を同梱します。ASARを有効化し、アプリケーションと実行時依存ライブラリを原則として `app.asar` にまとめます。Windowsのportable版で起動時に展開するファイル数を減らすための変更です。起動時間と配布版の検査動作は実機で確認してください。Windowsのportable形式とLinuxのAppImageは外側の配布ファイルとして単一ファイルを生成します。
 
 ### 配布版の設定保存
 
