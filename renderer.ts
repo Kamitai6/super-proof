@@ -7,13 +7,14 @@ interface LintMessage {
     matchedText?: string;
 }
 
-type RuleKind = "textlint" | "evaluation" | "condition" | "demonstrative" | "subject" | "subject-plain" | "required-opening" | "opening-order" | "answer-length" | "prose-phrase" | "affirmative-phrase" | "intent-phrase" | "numeric-basis" | "verification-sections" | "pseudo-code-label";
+type RuleKind = "textlint" | "evaluation" | "condition" | "demonstrative" | "subject" | "required-opening" | "opening-order" | "answer-length" | "prose-phrase" | "affirmative-phrase" | "intent-phrase" | "numeric-basis" | "verification-sections" | "pseudo-code-label";
 interface RuleSetting {
     id: string;
     kind: RuleKind;
     enabled: boolean;
     severity: number; // 0: 検査器の既定値、1: 警告、2: エラー
     words: string[];
+    parameters?: Record<string, string[] | string | number>;
     message: string; // 空欄の場合は検査器の元のメッセージを使用する。
     request: string;
 }
@@ -24,7 +25,15 @@ interface Settings {
     suffix: string;
     defaultRequest: string;
 }
-interface CustomKind { kind: RuleKind; label: string; usesWords: boolean; }
+interface ParameterField {
+    key: string;
+    label: string;
+    type: "list" | "number" | "select" | "text";
+    defaultValue: string[] | string | number;
+    options?: { value: string; label: string }[];
+    minimum?: number;
+}
+interface CustomKind { kind: RuleKind; label: string; usesWords: boolean; fields: ParameterField[]; }
 interface Window {
     superChat: {
         analyzeAnswer(text: string): Promise<LintMessage[]>;
@@ -163,7 +172,7 @@ function generateCorrectionPrompt(messages: readonly LintMessage[]): string {
 
     const requests = messages.map((item, index) => {
         const rule = settings.registeredRules.find(rule => rule.id === item.ruleId);
-        const request = expandWord(rule?.request || settings.defaultRequest, item);
+        const request = expandTemplate(rule?.request || settings.defaultRequest, item, rule);
         return `${index + 1}. ${item.line}行 ${item.column}列 (${item.severity === 2 ? "エラー" : "警告"})\n` +
             `検査内容：${item.message}\n` +
             `修正要求：${request}`;
@@ -179,8 +188,13 @@ function generateCorrectionPrompt(messages: readonly LintMessage[]): string {
 }
 
 
-function expandWord(template: string, item: LintMessage): string {
-    return template.replaceAll("{word}", () => item.matchedText ?? "{word}");
+function expandTemplate(template: string, item: LintMessage, rule?: RuleSetting): string {
+    return template.replace(/\{([a-zA-Z][a-zA-Z0-9]*)\}/g, (placeholder, key: string) => {
+        if (key === "word") return item.matchedText ?? placeholder;
+        if (!rule?.parameters || !Object.hasOwn(rule.parameters, key)) return placeholder;
+        const value = rule.parameters[key];
+        return Array.isArray(value) ? value.join("、") : String(value);
+    });
 }
 
 function setupSettingsUI(): void {
@@ -201,6 +215,8 @@ function setupSettingsUI(): void {
     const request = document.getElementById("rule-request") as HTMLTextAreaElement;
     const words = document.getElementById("rule-words") as HTMLTextAreaElement;
     const wordsLabel = document.getElementById("rule-words-label") as HTMLLabelElement;
+    const parameterFields = document.getElementById("rule-parameters")!;
+    const parameterHint = document.getElementById("rule-parameter-hint")!;
     const prefix = document.getElementById("prompt-prefix") as HTMLTextAreaElement;
     const suffix = document.getElementById("prompt-suffix") as HTMLTextAreaElement;
     const save = document.getElementById("save-settings") as HTMLButtonElement;
@@ -301,9 +317,58 @@ function setupSettingsUI(): void {
         if (currentTextlint !== undefined) ensureTextlint(currentTextlint).request = textlintRequest.value;
     });
 
-    function updateWordsVisibility(): void {
-        const usesWords = customKinds.find(kind => kind.kind === current?.kind)?.usesWords ?? false;
-        words.hidden = wordsLabel.hidden = !usesWords;
+    function defaultParameters(kind: CustomKind): Record<string, string[] | string | number> {
+        return Object.fromEntries(kind.fields.map(field => [field.key, structuredClone(field.defaultValue)]));
+    }
+    function showParameters(): void {
+        const kind = customKinds.find(kind => kind.kind === current?.kind);
+        words.hidden = wordsLabel.hidden = !kind?.usesWords;
+        wordsLabel.textContent = kind?.kind === "verification-sections" ? "発動条件となる語句（1行1語）" : "検査対象語句（1行1語）";
+        parameterFields.replaceChildren();
+        const placeholders = (kind?.fields ?? []).map(field => `{${field.key}}`);
+        if ((kind?.usesWords && kind.kind !== "verification-sections") || kind?.kind === "numeric-basis") placeholders.unshift("{word}");
+        parameterHint.hidden = placeholders.length === 0;
+        parameterHint.textContent = "検査内容・修正要求で使用できる置換項目：" + placeholders.join("、");
+        if (!current || !kind) return;
+        const rule = current;
+        const values = rule.parameters ??= defaultParameters(kind);
+        for (const field of kind.fields) {
+            const id = `rule-parameter-${field.key}`;
+            const label = document.createElement("label");
+            label.htmlFor = id;
+            label.textContent = field.label;
+            let control: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
+            if (field.type === "list") {
+                control = document.createElement("textarea");
+                control.spellcheck = false;
+                control.value = (values[field.key] as string[]).join("\n");
+            } else if (field.type === "select") {
+                control = document.createElement("select");
+                for (const item of field.options ?? []) {
+                    const option = document.createElement("option");
+                    option.value = item.value;
+                    option.textContent = item.label;
+                    control.append(option);
+                }
+                control.value = String(values[field.key]);
+            } else {
+                control = document.createElement("input");
+                control.type = field.type;
+                if (field.type === "number") {
+                    control.min = String(field.minimum ?? 0);
+                    control.step = "1";
+                }
+                control.spellcheck = false;
+                control.value = String(values[field.key]);
+            }
+            control.id = id;
+            control.addEventListener("input", () => {
+                values[field.key] = field.type === "list"
+                    ? [...new Set(control.value.split(/\r?\n/).map(word => word.trim()).filter(Boolean))]
+                    : field.type === "number" ? (control as HTMLInputElement).valueAsNumber : control.value;
+            });
+            parameterFields.append(label, control);
+        }
     }
     function showRule(): void {
         editFields.hidden = !current;
@@ -316,7 +381,7 @@ function setupSettingsUI(): void {
         message.value = current.message;
         request.value = current.request;
         words.value = current.words.join("\n");
-        updateWordsVisibility();
+        showParameters();
     }
     function renderCustomRules(): void {
         const scroll = customList.scrollTop;
@@ -355,8 +420,12 @@ function setupSettingsUI(): void {
     kindSelect.addEventListener("change", () => {
         if (!current) return;
         const kind = customKinds.find(item => item.kind === kindSelect.value);
-        if (kind) current.kind = kind.kind;
-        updateWordsVisibility();
+        if (kind && current.kind !== kind.kind) {
+            current.kind = kind.kind;
+            current.parameters = defaultParameters(kind);
+            notice.textContent = "検査方式を変更しました。新しい方式の検査条件を確認してください。";
+        }
+        showParameters();
     });
     enabled.addEventListener("change", () => { if (current) current.enabled = enabled.checked; });
     severity.addEventListener("change", () => { if (current) current.severity = Number(severity.value); });
@@ -398,7 +467,7 @@ function setupSettingsUI(): void {
         let id = "新しいルール";
         let number = 2;
         while (draft.registeredRules.some(rule => rule.id === id) || textlintIds.includes(id)) id = `新しいルール ${number++}`;
-        current = { id, kind: customKinds[0].kind, enabled: true, severity: 0, words: [], message: "", request: "" };
+        current = { id, kind: customKinds[0].kind, enabled: true, severity: 0, words: [], parameters: defaultParameters(customKinds[0]), message: "", request: "" };
         draft.registeredRules.push(current);
         renderCustomRules();
         showRule();

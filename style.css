@@ -168,3 +168,7 @@ button:disabled {
     .rule-list { max-height: 180px; }
 }
 .empty-rule-list { padding: 8px; color: #555; font-size: 14px; }
+
+.rule-section-title { font-size: 15px; margin: 8px 0 0; padding-top: 8px; border-top: 1px solid #e4e4e4; }
+#rule-parameters:empty { display: none; }
+#rule-parameters input { min-width: 0; padding: 8px; font: inherit; }

@@ -98,13 +98,16 @@
                         <option value="1">警告</option>
                         <option value="2">エラー</option>
                     </select>
+                    <h3 class="rule-section-title">検査条件</h3>
                     <label id="rule-words-label" for="rule-words">検査対象語（1行1語）</label>
                     <textarea id="rule-words" spellcheck="false"></textarea>
+                    <div id="rule-parameters" class="settings-fields"></div>
+                    <h3 class="rule-section-title">出力設定</h3>
                     <label for="rule-message">検査内容（空欄：元の検査メッセージ）</label>
                     <textarea id="rule-message" spellcheck="false"></textarea>
                     <label for="rule-request">修正要求</label>
                     <textarea id="rule-request" spellcheck="false"></textarea>
-                    <p class="settings-note">独自の語句検査では {word} が検出語に置換されます。</p>
+                    <p id="rule-parameter-hint" class="settings-note">{word} は検出語に置換されます。</p>
                 </section>
             </div>
         </div>

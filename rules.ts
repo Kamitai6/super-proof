@@ -12,7 +12,7 @@ export interface LintMessage {
     matchedText?: string;
 }
 
-export type RuleKind = "textlint" | "evaluation" | "condition" | "demonstrative" | "subject" | "subject-plain" | "required-opening" | "opening-order" | "answer-length" | "prose-phrase" | "affirmative-phrase" | "intent-phrase" | "numeric-basis" | "verification-sections" | "pseudo-code-label";
+export type RuleKind = "textlint" | "evaluation" | "condition" | "demonstrative" | "subject" | "required-opening" | "opening-order" | "answer-length" | "prose-phrase" | "affirmative-phrase" | "intent-phrase" | "numeric-basis" | "verification-sections" | "pseudo-code-label";
 
 export interface RuleSetting {
     id: string;
@@ -20,6 +20,7 @@ export interface RuleSetting {
     enabled: boolean;
     severity: number; // 0: 検査器の既定値、1: 警告、2: エラー
     words: string[];
+    parameters?: Record<string, string[] | string | number>;
     message: string; // 空欄の場合は検査器の元のメッセージを使用する。
     request: string;
 }
@@ -32,25 +33,77 @@ export interface Settings {
     defaultRequest: string;
 }
 
-export const customKinds = [
-    { kind: "evaluation", label: "基本形・表層形（形容詞・名詞・副詞）", usesWords: true },
-    { kind: "condition", label: "語句の一致", usesWords: true },
-    { kind: "demonstrative", label: "文頭の語句", usesWords: true },
-    { kind: "subject", label: "主語・主題の欠落候補（丁寧体）", usesWords: false },
-    { kind: "subject-plain", label: "主語・主題の欠落候補（普通体）", usesWords: false },
-    { kind: "required-opening", label: "文頭の必須項目（①文意・②論理過程）", usesWords: false },
-    { kind: "opening-order", label: "文頭の項目順序・重複", usesWords: false },
-    { kind: "answer-length", label: "回答の文字数（600～1000文字）", usesWords: false },
-    { kind: "prose-phrase", label: "本文・見出し内の語句の一致", usesWords: true },
-    { kind: "affirmative-phrase", label: "本文・見出し内の語句の一致（否定述語の候補を除外）", usesWords: true },
-    { kind: "intent-phrase", label: "①文意内の語句の一致", usesWords: true },
-    { kind: "numeric-basis", label: "数値・単位の根拠確認候補", usesWords: false },
-    { kind: "verification-sections", label: "実装・デバッグの確認項目候補", usesWords: true },
-    { kind: "pseudo-code-label", label: "コードの引用・疑似コード区別の確認候補", usesWords: false },
-] as const;
+interface ParameterField {
+    key: string;
+    label: string;
+    type: "list" | "number" | "select" | "text";
+    defaultValue: string[] | string | number;
+    options?: { value: string; label: string }[];
+    minimum?: number;
+}
+
+// 検査方式とその入力項目。既定値は旧設定の移行・新規ルール作成時にのみ使用する。
+export const customKinds: { kind: RuleKind; label: string; usesWords: boolean; fields: ParameterField[] }[] = [
+    { kind: "evaluation", label: "単語の一致（形態素解析）", usesWords: true, fields: [
+        { key: "partsOfSpeech", label: "品詞（1行1項目）", type: "list", defaultValue: ["形容詞", "名詞", "副詞"] },
+    ] },
+    { kind: "condition", label: "文中の語句の一致", usesWords: true, fields: [
+    ] },
+    { kind: "demonstrative", label: "文頭の単語の一致", usesWords: true, fields: [
+    ] },
+    { kind: "subject", label: "助詞の存在確認", usesWords: false, fields: [
+        { key: "particles", label: "存在を確認する助詞（1行1語）", type: "list", defaultValue: ["は", "が"] },
+        { key: "style", label: "検査対象の文体", type: "select", defaultValue: "polite", options: [{"value": "all", "label": "すべて"}, {"value": "polite", "label": "丁寧体"}, {"value": "plain", "label": "普通体"}] },
+    ] },
+    { kind: "required-opening", label: "文頭の必須項目の確認", usesWords: false, fields: [
+        { key: "required", label: "必須項目（記述順に1行1項目）", type: "list", defaultValue: ["① 文意", "② 論理過程"] },
+        { key: "optional", label: "その他の認識対象項目（1行1項目）", type: "list", defaultValue: ["③ 確認済み事実", "④ 未確定事項"] },
+    ] },
+    { kind: "opening-order", label: "項目の順序・重複確認", usesWords: false, fields: [
+        { key: "headings", label: "項目一覧（記述順に1行1項目）", type: "list", defaultValue: ["① 文意", "② 論理過程", "③ 確認済み事実", "④ 未確定事項"] },
+    ] },
+    { kind: "answer-length", label: "文章の文字数", usesWords: false, fields: [
+        { key: "min", label: "最小文字数", type: "number", defaultValue: 600 },
+        { key: "max", label: "最大文字数", type: "number", defaultValue: 1000 },
+    ] },
+    { kind: "prose-phrase", label: "本文・見出し内の語句の一致", usesWords: true, fields: [
+    ] },
+    { kind: "affirmative-phrase", label: "語句の一致（否定述語を除外）", usesWords: true, fields: [
+    ] },
+    { kind: "intent-phrase", label: "指定項目内の語句の一致", usesWords: true, fields: [
+        { key: "section", label: "検査対象項目", type: "text", defaultValue: "① 文意" },
+        { key: "boundaries", label: "区切りとなる項目（1行1項目）", type: "list", defaultValue: ["② 論理過程", "③ 確認済み事実", "④ 未確定事項"] },
+    ] },
+    { kind: "numeric-basis", label: "数値・単位の検出", usesWords: false, fields: [
+        { key: "units", label: "単位（1行1項目）", type: "list", defaultValue: ["%", "％", "℃", "°", "秒", "分", "時間", "日間", "文字", "件", "個", "倍", "円", "ビット", "バイト"] },
+        { key: "baseUnits", label: "接頭辞を許容する単位（1行1項目）", type: "list", defaultValue: ["Hz", "bps", "B", "V", "A", "W", "Ω", "s", "m", "g", "F", "H"] },
+        { key: "prefixes", label: "単位の接頭辞（1行1項目）", type: "list", defaultValue: ["k", "M", "G", "T", "m", "u", "n", "µ", "μ"] },
+    ] },
+    { kind: "verification-sections", label: "条件付き必須項目の確認", usesWords: true, fields: [
+        { key: "required", label: "必須項目（1行1項目）", type: "list", defaultValue: ["確認済み事実", "未確認の仮説", "修正テーマ", "検証対象"] },
+    ] },
+    { kind: "pseudo-code-label", label: "コードブロック前の語句の確認", usesWords: false, fields: [
+        { key: "labels", label: "必要な語句（いずれか1つ、1行1語）", type: "list", defaultValue: ["疑似コード", "擬似コード", "原文", "実コード", "コードの引用"] },
+        { key: "lines", label: "直前の非空白行の検査数", type: "number", defaultValue: 2, minimum: 1 },
+    ] },
+];
 
 export function parseSettings(json: string): Settings {
     const value: Settings = JSON.parse(json);
+    if (value && Array.isArray(value.registeredRules)) {
+        for (const rule of value.registeredRules) {
+            if (!rule || typeof rule !== "object") continue;
+            // 旧版の普通体専用方式を、文体を指定する方式に移行する。
+            if ((rule.kind as string) === "subject-plain") {
+                rule.kind = "subject";
+                rule.parameters = { particles: ["は", "が"], style: "plain" };
+            }
+            const kind = customKinds.find(item => item.kind === rule.kind);
+            if (kind && rule.parameters === undefined) {
+                rule.parameters = Object.fromEntries(kind.fields.map(field => [field.key, Array.isArray(field.defaultValue) ? [...field.defaultValue] : field.defaultValue]));
+            }
+        }
+    }
     if (!value || value.rules?.["preset-ja-technical-writing"] !== true ||
         Object.keys(value.rules).length !== 1 || !Array.isArray(value.registeredRules) ||
         typeof value.prefix !== "string" || typeof value.suffix !== "string" || typeof value.defaultRequest !== "string" ||
@@ -60,11 +113,49 @@ export function parseSettings(json: string): Settings {
                 customKinds.some(kind => kind.kind === rule.kind)) &&
             typeof rule.enabled === "boolean" && [0, 1, 2].includes(rule.severity) &&
             Array.isArray(rule.words) && rule.words.every(word => typeof word === "string" && word.trim().length > 0) &&
-            typeof rule.message === "string" && typeof rule.request === "string") ||
+            typeof rule.message === "string" && typeof rule.request === "string" && validParameters(rule)) ||
         new Set(value.registeredRules.map(rule => rule.id)).size !== value.registeredRules.length) {
         throw new Error("rules.json の形式が不正です。");
     }
     return value;
+}
+
+function validParameters(rule: RuleSetting): boolean {
+    if (rule.kind === "textlint") return rule.parameters === undefined;
+    const kind = customKinds.find(item => item.kind === rule.kind);
+    const values = rule.parameters;
+    if (!kind || !values || typeof values !== "object" || Array.isArray(values) ||
+        Object.keys(values).length !== kind.fields.length) return false;
+    for (const field of kind.fields) {
+        const value = values[field.key];
+        switch (field.type) {
+            case "list":
+                if (!Array.isArray(value) || !value.every(item => typeof item === "string" && item.trim().length > 0)) return false;
+                break;
+            case "number":
+                if (typeof value !== "number" || !Number.isSafeInteger(value) || value < (field.minimum ?? 0)) return false;
+                break;
+            case "select":
+                if (!field.options?.some(option => option.value === value)) return false;
+                break;
+            case "text":
+                if (typeof value !== "string" || !value.trim()) return false;
+                break;
+        }
+    }
+    if (rule.kind === "answer-length" && (values.min as number) > (values.max as number)) return false;
+    if (rule.kind === "required-opening") {
+        const required = values.required as string[];
+        const labels = [...required, ...values.optional as string[]];
+        if (!required.length || new Set(labels).size !== labels.length) return false;
+    }
+    if (rule.kind === "opening-order" && new Set(values.headings as string[]).size !== (values.headings as string[]).length) return false;
+    return true;
+}
+
+function parameter<T extends string[] | string | number>(rule: RuleSetting, key: string): T {
+    // parseSettings で型と必須項目を検証する。
+    return rule.parameters![key] as T;
 }
 
 export async function loadRuleCatalog(configPath: string) {
@@ -100,7 +191,7 @@ export async function analyzeAnswer(text: string, settings: Settings, descriptor
         const result = await linter.lintText(text, "answer.md");
         messages.push(...result.messages.map(({ line, column, ruleId, message, severity }) => ({ line, column, ruleId, message, severity })));
     }
-    const sentenceRules = activeCustom.filter(rule => ["evaluation", "condition", "demonstrative", "subject", "subject-plain"].includes(rule.kind));
+    const sentenceRules = activeCustom.filter(rule => ["evaluation", "condition", "demonstrative", "subject"].includes(rule.kind));
     const documentRules = activeCustom.filter(rule => !sentenceRules.includes(rule));
     if (sentenceRules.length > 0) messages.push(...analyzeJapanese(text, await getTokenizer(), sentenceRules));
     if (documentRules.length > 0) {
@@ -112,12 +203,17 @@ export async function analyzeAnswer(text: string, settings: Settings, descriptor
         const rule = byId.get(item.ruleId);
         if (!rule) return [];
         return [{ ...item, severity: rule.severity || item.severity,
-            message: expandWord(rule.message || item.message, item) }];
+            message: expandTemplate(rule.message || item.message, item, rule) }];
     });
 }
 
-function expandWord(template: string, item: LintMessage): string {
-    return template.replaceAll("{word}", () => item.matchedText ?? "{word}");
+function expandTemplate(template: string, item: LintMessage, rule?: RuleSetting): string {
+    return template.replace(/\{([a-zA-Z][a-zA-Z0-9]*)\}/g, (placeholder, key: string) => {
+        if (key === "word") return item.matchedText ?? placeholder;
+        if (!rule?.parameters || !Object.hasOwn(rule.parameters, key)) return placeholder;
+        const value = rule.parameters[key];
+        return Array.isArray(value) ? value.join("、") : String(value);
+    });
 }
 
 interface MarkdownNode {
@@ -181,7 +277,7 @@ function analyzeJapanese(input: string, tokenizer: Pick<Tokenizer<IpadicFeatures
                         if (index < 0 || token.surface_form.length === 0) continue;
                         cursor = index + token.surface_form.length;
                         if ((words.has(token.basic_form) || words.has(token.surface_form)) &&
-                            ["形容詞", "名詞", "副詞"].includes(token.pos)) {
+                            parameter<string[]>(rule, "partsOfSpeech").includes(token.pos)) {
                             report(offset + index, rule, token.surface_form);
                         }
                     }
@@ -204,18 +300,19 @@ function analyzeJapanese(input: string, tokenizer: Pick<Tokenizer<IpadicFeatures
                     }
                     break;
                 }
-                case "subject":
-                case "subject-plain": {
+                case "subject": {
                     // 「は」「が」は主題・主語の候補であり、構文解析による主語の確定ではない。
-                    const hasSubjectMarker = tokens.some(token => token.pos === "助詞" &&
-                        ((token.surface_form === "は" && token.pos_detail_1 === "係助詞") ||
-                         (token.surface_form === "が" && token.pos_detail_1 === "格助詞")));
+                    const particles = parameter<string[]>(rule, "particles");
+                    const style = parameter<string>(rule, "style");
+                    const hasSubjectMarker = tokens.some(token => token.pos === "助詞" && particles.includes(token.surface_form) &&
+                        (token.surface_form !== "は" || token.pos_detail_1 === "係助詞") &&
+                        (token.surface_form !== "が" || token.pos_detail_1 === "格助詞"));
                     const politeStatement = /(?:ます|ました|ません|です|でした|ませんでした)[ \t]*。$/.test(sentence.trim());
                     const last = [...tokens].reverse().find(token => token.surface_form.trim() && token.pos !== "記号");
                     // 普通体は述語候補が末尾にある文だけを検出する。体言止めや丁寧体との重複を避ける。
                     const plainStatement = !politeStatement && /。$/.test(sentence.trim()) &&
                         last !== undefined && ["動詞", "形容詞", "助動詞"].includes(last.pos);
-                    if (complete && !hasSubjectMarker && (rule.kind === "subject" ? politeStatement : !inQuote && plainStatement)) {
+                    if (complete && !hasSubjectMarker && ((style !== "plain" && politeStatement) || (style !== "polite" && !inQuote && plainStatement))) {
                         report(offset + sentence.search(/\S/), rule);
                     }
                     break;
@@ -328,60 +425,73 @@ function analyzeDocument(input: string, rules: readonly RuleSetting[], tokenizer
     }
     visit(document);
 
-    const headings: { number: number; start: number; end: number }[] = [];
-    // コロン付きの項目名と、項目名だけの独立行を許容する。
-    const headingPattern = /^[ \t]*([①②③④])[ \t]*(文意|論理過程|確認済み事実|未確定事項)(?:[ \t]*[：:]|[ \t]*(?=\r?$))/gm;
-    const headingNames = ["文意", "論理過程", "確認済み事実", "未確定事項"];
-    for (const block of blocks) {
-        for (const match of block.text.matchAll(headingPattern)) {
-            const number = "①②③④".indexOf(match[1]) + 1;
-            if (headingNames[number - 1] !== match[2]) continue;
-            const start = block.start + match.index! + match[0].indexOf(match[1]);
-            headings.push({ number, start, end: block.start + match.index! + match[0].length });
+    // 項目名を設定から受け取り、コロン付きの項目名と独立行を認識する。
+    function findHeadings(labels: readonly string[]): { label: string; start: number; end: number }[] {
+        const headings: { label: string; start: number; end: number }[] = [];
+        for (const label of new Set(labels)) {
+            const name = label.trim().split(/\s+/u).map(escapeRegex).join("[ \\t]*");
+            const pattern = new RegExp(`^[ \\t]*(${name})(?:[ \\t]*[：:]|[ \\t]*(?=\\r?$))`, "gm");
+            for (const block of blocks) {
+                for (const match of block.text.matchAll(pattern)) {
+                    const start = block.start + match.index! + match[0].indexOf(match[1]);
+                    headings.push({ label, start, end: block.start + match.index! + match[0].length });
+                }
+            }
         }
+        return headings.sort((a, b) => a.start - b.start || b.end - a.end);
     }
     const firstBlock = document.children?.find(node => node.range && text.slice(...node.range).trim());
     const firstVisible = blocks.find(block => /\S/.test(block.text));
     const firstOffset = firstVisible ? firstVisible.start + firstVisible.text.search(/\S/) : 0;
-    const firstHeading = headings[0];
-    const intentEnd = headings.find(heading => heading.start > (firstHeading?.start ?? -1))?.start ?? text.length;
     const body = blocks.map(block => block.text).join("\n");
 
     for (const rule of rules) {
         switch (rule.kind) {
-            case "required-opening":
-                if (!firstHeading || firstHeading.number !== 1 || firstHeading.start !== firstOffset ||
-                    !firstBlock?.range || firstBlock.range[0] !== firstVisible?.start || headings[1]?.number !== 2) {
-                    report(firstOffset, rule, "回答の文頭に① 文意と② 論理過程がこの順序で必要です（コロン付きの項目名、または独立した項目名の行）。", 2);
-                }
-                break;
-            case "opening-order": {
-                let previous = 0;
-                const seen = new Set<number>();
-                for (const heading of headings) {
-                    if (seen.has(heading.number) || heading.number < previous) {
-                        report(heading.start, rule, `文頭項目${"①②③④"[heading.number - 1]}の順序または重複を確認してください。`, 2);
-                    }
-                    seen.add(heading.number);
-                    previous = heading.number;
+            case "required-opening": {
+                const required = parameter<string[]>(rule, "required");
+                const headings = findHeadings([...required, ...parameter<string[]>(rule, "optional")]);
+                if (headings[0]?.start !== firstOffset || !firstBlock?.range || firstBlock.range[0] !== firstVisible?.start ||
+                    !required.every((label, index) => headings[index]?.label === label)) {
+                    report(firstOffset, rule, `回答の文頭に${required.join("と")}がこの順序で必要です（コロン付きの項目名、または独立した項目名の行）。`, 2);
                 }
                 break;
             }
-            case "answer-length":
-                if (visibleLength < 600 || visibleLength > 1000) {
-                    report(firstOffset, rule, `回答の可視文字数は${visibleLength}文字です（目安：600～1000文字、空白・コードを除く）。必要情報を省略せず調整できるか確認してください。`);
+            case "opening-order": {
+                const labels = parameter<string[]>(rule, "headings");
+                let previous = -1;
+                const seen = new Set<string>();
+                for (const heading of findHeadings(labels)) {
+                    const index = labels.indexOf(heading.label);
+                    if (seen.has(heading.label) || index < previous) {
+                        report(heading.start, rule, `文頭項目${heading.label}の順序または重複を確認してください。`, 2);
+                    }
+                    seen.add(heading.label);
+                    previous = index;
                 }
                 break;
+            }
+            case "answer-length": {
+                const min = parameter<number>(rule, "min");
+                const max = parameter<number>(rule, "max");
+                if (visibleLength < min || visibleLength > max) {
+                    report(firstOffset, rule, `回答の可視文字数は${visibleLength}文字です（目安：${min}～${max}文字、空白・コードを除く）。必要情報を省略せず調整できるか確認してください。`);
+                }
+                break;
+            }
             case "prose-phrase":
             case "affirmative-phrase":
-            case "intent-phrase":
+            case "intent-phrase": {
+                const section = rule.kind === "intent-phrase" ? parameter<string>(rule, "section") : undefined;
+                const headings = section === undefined ? [] : findHeadings([section, ...parameter<string[]>(rule, "boundaries")]);
+                const target = headings.find(heading => heading.label === section);
+                const end = target ? headings.find(heading => heading.start > target.start)?.start ?? text.length : 0;
                 for (const block of blocks) {
-                    if (rule.kind === "intent-phrase" && firstHeading?.number !== 1) break;
+                    if (section !== undefined && !target) break;
                     for (const phrase of rule.words) {
                         let index = block.text.indexOf(phrase);
                         while (index !== -1) {
                             const offset = block.start + index;
-                            if ((rule.kind !== "intent-phrase" || (offset >= firstHeading!.end && offset < intentEnd)) &&
+                            if ((section === undefined || (offset >= target!.end && offset < end)) &&
                                 !(rule.kind === "affirmative-phrase" && tokenizer &&
                                     hasNegativePredicate(block.text.slice(index + phrase.length), tokenizer))) {
                                 report(offset, rule, `「${phrase}」について確認してください。`, 1, phrase);
@@ -391,34 +501,46 @@ function analyzeDocument(input: string, rules: readonly RuleSetting[], tokenizer
                     }
                 }
                 break;
+            }
             case "numeric-basis": {
                 // 数値の出現を検出するだけで、出典や計算の妥当性は判定しない。
-                const pattern = /[+−-]?[0-9０-９]+(?:[.,．，][0-9０-９]+)*[ \t]*(?:[%％℃°]|(?:[kMGTmunµμ]?)(?:Hz|bps|B|V|A|W|Ω|s|m|g|F|H)(?![a-zA-Z])|秒|分|時間|日間|文字|件|個|倍|円|ビット|バイト)/g;
+                const units = parameter<string[]>(rule, "units");
+                const base = parameter<string[]>(rule, "baseUnits");
+                const prefixes = parameter<string[]>(rule, "prefixes");
+                const alternatives: string[] = [];
+                if (units.length) alternatives.push(units.map(escapeRegex).sort((a, b) => b.length - a.length).join("|"));
+                if (base.length) alternatives.push(`${prefixes.length ? `(?:${prefixes.map(escapeRegex).join("|")})?` : ""}(?:${base.map(escapeRegex).join("|")})(?![a-zA-Z])`);
+                if (!alternatives.length) break;
+                const pattern = new RegExp(`[+−-]?[0-9０-９]+(?:[.,．，][0-9０-９]+)*[ \\t]*(?:${alternatives.join("|")})`, "g");
                 for (const block of paragraphs) {
                     for (const match of block.text.matchAll(pattern)) {
-                        report(block.start + match.index!, rule, `「${match[0]}」の根拠・測定条件を確認してください。`, 1, match[0]);
+                        report(block.start + match.index!, rule, `「${match[0]}」が数値・単位の検査条件に該当しました。`, 1, match[0]);
                     }
                 }
                 break;
             }
             case "verification-sections": {
                 if (!rule.words.some(word => body.includes(word))) break;
-                const missing = ["確認済み事実", "未確認の仮説", "修正テーマ", "検証対象"].filter(label => !body.includes(label));
-                if (missing.length) report(firstOffset, rule, `実装・デバッグ支援に該当する場合は、次の確認項目を整理してください：${missing.join("、")}。`);
+                const missing = parameter<string[]>(rule, "required").filter(label => !body.includes(label));
+                if (missing.length) report(firstOffset, rule, `検査条件に該当する場合は、次の項目を確認してください：${missing.join("、")}。`);
                 break;
             }
             case "pseudo-code-label":
                 for (const offset of codeBlocks) {
-                    // 直前の非空白行とその前の行にある表示を確認する。原文引用かどうかは判定しない。
-                    const before = text.slice(0, offset).split(/\r\n|\n|\r/).filter(line => line.trim()).slice(-2).join("\n");
-                    if (!/(?:疑似コード|擬似コード|原文|実コード|コードの引用)/.test(before)) {
-                        report(offset, rule, "コードが原文の引用か、変更・省略した例かを確認してください。");
+                    // 指定された数の直前の非空白行に、指定語句があるかを確認する。
+                    const before = text.slice(0, offset).split(/\r\n|\n|\r/).filter(line => line.trim()).slice(-parameter<number>(rule, "lines")).join("\n");
+                    if (!parameter<string[]>(rule, "labels").some(label => before.includes(label))) {
+                        report(offset, rule, "コードブロック前に必要な語句があるか確認してください。");
                     }
                 }
                 break;
         }
     }
     return messages;
+}
+
+function escapeRegex(value: string): string {
+    return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
 // 語句の直後から同じ節の末尾までを調べる。意味・係り受けの確定ではなく、単純な否定述語の候補だけを除外する。
