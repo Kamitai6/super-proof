@@ -35,7 +35,7 @@ interface ParameterField {
 }
 interface CustomKind { kind: RuleKind; label: string; usesWords: boolean; fields: ParameterField[]; }
 interface Window {
-    superChat: {
+    superProof: {
         analyzeAnswer(text: string): Promise<LintMessage[]>;
         loadSettings(): Promise<{ settings: Settings; textlintIds: string[]; customKinds: CustomKind[] }>;
         saveSettings(json: string): Promise<void>;
@@ -121,7 +121,7 @@ analyzeButton.addEventListener("click", async () => {
     statusMessage.textContent = "解析中です。";
 
     try {
-        const messages = await window.superChat.analyzeAnswer(text);
+        const messages = await window.superProof.analyzeAnswer(text);
         if (answer.value !== text) {
             statusMessage.textContent = "回答文が変更されました。再度解析してください。";
             return;
@@ -514,7 +514,7 @@ function setupSettingsUI(): void {
         const disabledBefore = controls.map(control => control.disabled);
         controls.forEach(control => control.disabled = true);
         try {
-            await window.superChat.saveSettings(JSON.stringify(draft, null, 4));
+            await window.superProof.saveSettings(JSON.stringify(draft, null, 4));
             settings = structuredClone(draft);
             clearAnalysis();
             document.getElementById("status")!.textContent = "設定を保存しました。再度解析してください。";
@@ -529,7 +529,7 @@ function setupSettingsUI(): void {
     // 読み込みが完了するまでは、初期値で誤って検査を開始しない。
     const analyze = document.getElementById("analyze") as HTMLButtonElement;
     analyze.disabled = open.disabled = true;
-    void window.superChat.loadSettings().then(result => {
+    void window.superProof.loadSettings().then(result => {
         settings = result.settings;
         textlintIds = result.textlintIds;
         customKinds = result.customKinds;

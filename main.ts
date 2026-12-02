@@ -7,7 +7,7 @@ function createWindow(): void {
     const window = new BrowserWindow({
         width: 1000,
         height: 700,
-        title: "Super Chat",
+        title: "Super Proof",
         webPreferences: {
             nodeIntegration: false,
             contextIsolation: true,
